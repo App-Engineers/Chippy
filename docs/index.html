@@ -1,0 +1,242 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Chippy — Local Remote Control for AI Agents</title>
+<style>
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  :root {
+    --bg: #0b0c10;
+    --card: #15171c;
+    --accent: #6c5ce7;
+    --accent-hover: #8a7df2;
+    --text: #f5f6fa;
+    --muted: #a4aab4;
+    --border: #2d3436;
+    --success: #00b894;
+    --code: #d63031;
+  }
+  html { scroll-behavior: smooth; }
+  body {
+    font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
+    background: var(--bg);
+    color: var(--text);
+    line-height: 1.6;
+  }
+  a { color: var(--accent); text-decoration: none; }
+  a:hover { color: var(--accent-hover); text-decoration: underline; }
+
+  /* Header */
+  header {
+    padding: 4rem 1rem 2rem;
+    text-align: center;
+    background: linear-gradient(180deg, #111318 0%, #0b0c10 100%);
+    border-bottom: 1px solid var(--border);
+  }
+  .logo { font-size: 2.5rem; font-weight: 800; letter-spacing: -0.5px; margin-bottom: 0.5rem; }
+  .tagline { font-size: 1.25rem; color: var(--muted); max-width: 600px; margin: 0 auto 1.5rem; }
+  .badge {
+    display: inline-flex; align-items: center; gap: 0.5rem;
+    background: var(--card); border: 1px solid var(--border);
+    padding: 0.4rem 1rem; border-radius: 999px; font-size: 0.875rem; color: var(--muted);
+  }
+  .badge img { width: 16px; height: 16px; }
+
+  /* Nav */
+  nav { position: sticky; top: 0; z-index: 50; background: rgba(11, 12, 16, 0.9); backdrop-filter: blur(8px); border-bottom: 1px solid var(--border); }
+  nav ul { display: flex; justify-content: center; gap: 2rem; list-style: none; padding: 1rem 0; }
+  nav a { color: var(--muted); font-size: 0.9rem; font-weight: 500; }
+  nav a:hover { color: var(--text); }
+
+  /* Sections */
+  section { padding: 4rem 1rem; max-width: 900px; margin: 0 auto; }
+  h2 { font-size: 1.75rem; margin-bottom: 1.5rem; color: var(--text); }
+  h3 { font-size: 1.25rem; margin-bottom: 0.75rem; color: var(--text); }
+  p { color: var(--muted); margin-bottom: 1rem; }
+
+  /* Download */
+  .download-card {
+    background: var(--card); border: 1px solid var(--border); border-radius: 16px;
+    padding: 2.5rem; text-align: center; margin-bottom: 2rem;
+  }
+  .download-card h2 { margin-bottom: 1rem; }
+  .btn {
+    display: inline-block; background: var(--accent); color: #fff;
+    padding: 1rem 2rem; border-radius: 8px; font-weight: 600; font-size: 1rem;
+    margin: 0.5rem 0.5rem 0 0; border: none; cursor: pointer;
+  }
+  .btn:hover { background: var(--accent-hover); }
+  .btn-secondary { background: transparent; border: 1px solid var(--border); color: var(--text); }
+  .btn-secondary:hover { background: rgba(255,255,255,0.05); }
+
+  /* Grid */
+  .grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(260px, 1fr)); gap: 1.5rem; margin-top: 2rem; }
+  .card { background: var(--card); border: 1px solid var(--border); border-radius: 12px; padding: 1.5rem; }
+  .card h4 { margin-bottom: 0.75rem; color: var(--text); font-size: 1rem; }
+  .card p { font-size: 0.9rem; color: var(--muted); }
+
+  /* Steps */
+  .steps { display: grid; grid-template-columns: repeat(auto-fit, minmax(200px, 1fr)); gap: 1rem; }
+  .step { counter-increment: step; background: var(--card); border: 1px solid var(--border); border-radius: 12px; padding: 1.5rem; position: relative; }
+  .step::before { content: counter(step); background: var(--accent); color: #fff; width: 2rem; height: 2rem; border-radius: 50%; display: flex; align-items: center; justify-content: center; font-weight: 700; margin-bottom: 1rem; }
+  .step h4 { margin-bottom: 0.5rem; color: var(--text); font-size: 1rem; }
+  .step code { background: #1e2229; color: var(--code); padding: 0.2rem 0.4rem; border-radius: 4px; font-size: 0.85rem; display: block; margin-top: 0.5rem; }
+
+  /* Table */
+  table { width: 100%; border-collapse: collapse; margin-top: 1rem; font-size: 0.9rem; }
+  th, td { text-align: left; padding: 0.75rem; border-bottom: 1px solid var(--border); }
+  th { color: var(--muted); font-weight: 500; }
+  .yes { color: var(--success); }
+  .no { color: #d63031; }
+
+  /* Code block */
+  pre { background: #1e2229; border: 1px solid var(--border); border-radius: 8px; padding: 1rem; overflow-x: auto; font-size: 0.85rem; color: #f5f6fa; margin-bottom: 1rem; }
+  code { font-family: ui-monospace, SFMono-Regular, Consolas, monospace; }
+
+  footer { border-top: 1px solid var(--border); padding: 3rem 1rem 2rem; text-align: center; color: var(--muted); font-size: 0.875rem; }
+
+  @media (max-width: 600px) {
+    .logo { font-size: 1.75rem; }
+    nav ul { gap: 1rem; font-size: 0.8rem; }
+  }
+</style>
+</head>
+<body>
+
+<header>
+  <div class="logo">Chippy</div>
+  <div class="tagline">Local-only remote control for AI agents. Screen sharing, chat, and input — with strict capability enforcement.</div>
+  <div class="badge">
+    <img src="https://img.shields.io/badge/license-MIT-green.svg" alt="MIT License">
+    MIT License &middot; Open Source
+  </div>
+</header>
+
+<nav>
+  <ul>
+    <li><a href="#download">Download</a></li>
+    <li><a href="#install">Install</a></li>
+    <li><a href="#usage">Usage</a></li>
+    <li><a href="#features">Features</a></li>
+    <li><a href="#security">Security</a></li>
+  </ul>
+</nav>
+
+<section id="download">
+  <div class="download-card">
+    <h2>Download Chippy</h2>
+    <p>Prebuilt Windows binaries. No Rust installation required.</p>
+    <a href="https://github.com/App-Engineers/Chippy/releases/latest" class="btn">Download Latest Release</a>
+    <a href="#install" class="btn btn-secondary">View Install Guide</a>
+    <p style="margin-top:1.5rem; font-size:0.875rem; color:var(--muted);">
+      Latest: chippy-server.exe + chippy-ui.exe &middot; Windows 10/11
+    </p>
+  </div>
+</section>
+
+<section id="install">
+  <h2>Install &amp; Run</h2>
+  <div class="steps">
+    <div class="step">
+      <h4>1. Get the app</h4>
+      <p>Download <code>chippy-server.exe</code> and <code>chippy-ui.exe</code> from the latest release.</p>
+    </div>
+    <div class="step">
+      <h4>2. Start the server</h4>
+      <p>Run <code>chippy-server.exe</code>. It prints an auth token — copy it.</p>
+    </div>
+    <div class="step">
+      <h4>3. Open the UI</h4>
+      <p>Run <code>chippy-ui.exe</code>, enter <code>ws://127.0.0.1:8765</code> and your token, then click Connect.</p>
+    </div>
+    <div class="step">
+      <h4>4. Set capability</h4>
+      <p>Choose Strict (view only), Default, Full, or Custom from the dropdown.</p>
+    </div>
+  </div>
+  <p><strong>Build from source:</strong> Install Rust from <a href="https://rustup.rs/">rustup.rs</a>, then:</p>
+  <pre><code>git clone https://github.com/App-Engineers/Chippy.git
+cd Chippy
+cargo build --release --workspace
+cargo run --release --bin chippy-server</code></pre>
+</section>
+
+<section id="usage">
+  <h2>How It Works</h2>
+  <p>Chippy is a Rust WebSocket server that runs on your PC. An AI agent connects over <code>ws://localhost:8765</code> with a token and can:</p>
+  <ul style="margin-left: 1.5rem; color: var(--muted);">
+    <li>View your screen (compressed frames streamed at ~10 FPS)</li>
+    <li>Send and receive chat messages</li>
+    <li>Move the cursor and click (input injection)</li>
+    <li>Press keyboard keys</li>
+  </ul>
+  <p>All access is gated by <strong>capability levels</strong> — start at <code>strict</code> (view only) and raise only when you trust the connection.</p>
+  <table>
+    <thead>
+      <tr><th>Level</th><th>View</th><th>Chat</th><th>Input</th><th>Files</th></tr>
+    </thead>
+    <tbody>
+      <tr><td><strong>Strict</strong></td><td class="yes">✅</td><td class="no">❌</td><td class="no">❌</td><td class="no">❌</td></tr>
+      <tr><td><strong>Default</strong></td><td class="yes">✅</td><td class="yes">✅</td><td class="yes">limited</td><td class="no">❌</td></tr>
+      <tr><td><strong>Full</strong></td><td class="yes">✅</td><td class="yes">✅</td><td class="yes">✅</td><td class="yes">✅</td></tr>
+      <tr><td><strong>Custom</strong></td><td colspan="4">configurable</td></tr>
+    </tbody>
+  </table>
+</section>
+
+<section id="features">
+  <h2>Features</h2>
+  <div class="grid">
+    <div class="card">
+      <h4>🖥️ Local Only</h4>
+      <p>Binds to 127.0.0.1 by default — never exposed to the internet unless you change it.</p>
+    </div>
+    <div class="card">
+      <h4>🔐 Token Auth</h4>
+      <p>Auto-generated secure token printed on startup. Treat it like a password.</p>
+    </div>
+    <div class="card">
+      <h4>👁️ Dual Cursors</h4>
+      <p>Your cursor and the AI's cursor appear separately — you both use cursors at the same time.</p>
+    </div>
+    <div class="card">
+      <h4>💬 Chat</h4>
+      <p>Bidirectional messaging between you and the connected agent.</p>
+    </div>
+    <div class="card">
+      <h4>🛡️ Capability Levels</h4>
+      <p>strict / default / full / custom — granular control over what the agent can do.</p>
+    </div>
+    <div class="card">
+      <h4>🦀 Rust</h4>
+      <p>Fast, memory-safe, Windows-native with Win32 screen capture and input injection.</p>
+    </div>
+  </div>
+</section>
+
+<section id="security">
+  <h2>Security</h2>
+  <div class="grid">
+    <div class="card">
+      <h4>⚠️ Treat the token like a password</h4>
+      <p>Anyone with your token can control your PC at the capability level you granted.</p>
+    </div>
+    <div class="card">
+      <h4>🔒 Start at strict</h4>
+      <p>Begin with view-only. Raise to default/full only when you trust the connection.</p>
+    </div>
+    <div class="card">
+      <h4>📡 Localhost</h4>
+      <p>Don't bind to 0.0.0.0 unless you're on a trusted network.</p>
+    </div>
+  </div>
+  <p style="margin-top: 1.5rem;">Found a vulnerability? Please report it privately — see <a href="https://github.com/App-Engineers/Chippy/blob/main/SECURITY.md">SECURITY.md</a>.</p>
+</section>
+
+<footer>
+  <p>Chippy &middot; Open source under the MIT License &middot; <a href="https://github.com/App-Engineers/Chippy">GitHub</a> &middot; Built by App Engineers</p>
+</footer>
+
+</body>
+</html>
