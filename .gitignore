@@ -1,8 +1,10 @@
 /target
 /Cargo.lock
 *.exe
+!docs/downloads/*.exe
 *.pdb
 *.dll
+!docs/downloads/*.dll
 .vscode/
 .idea/
 *.log
