@@ -2,6 +2,8 @@
 
 A local-only remote-control desktop app built in Rust. Lets an AI agent (or another client) view your screen, send chat messages, and control your mouse/keyboard — with strict capability enforcement.
 
+**Open source under the MIT License.** See [LICENSE](LICENSE).
+
 ## Folder layout
 
 ```
