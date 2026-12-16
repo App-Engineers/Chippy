@@ -1,0 +1,23 @@
+[workspace]
+resolver = "2"
+members = [
+    "protocol",
+    "server",
+    "ui",
+]
+default-members = ["server", "ui"]
+
+[workspace.package]
+version = "0.1.0"
+edition = "2021"
+authors = ["Aiden"]
+
+[profile.release]
+opt-level = 3
+lto = true
+panic = "abort"
+
+[profile.dev]
+opt-level = 1
+
+

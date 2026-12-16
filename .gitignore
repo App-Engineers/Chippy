@@ -1,0 +1,10 @@
+/target
+/Cargo.lock
+*.exe
+*.pdb
+*.dll
+.vscode/
+.idea/
+*.log
+.env
+.DS_Thumbs
