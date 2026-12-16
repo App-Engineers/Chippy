@@ -46,17 +46,11 @@ impl ScreenCapture {
     }
 
     pub fn width(&self) -> u32 {
-        self.inner
-            .try_read()
-            .map(|r| r.width)
-            .unwrap_or(1920)
+        self.inner.try_read().map(|r| r.width).unwrap_or(1920)
     }
 
     pub fn height(&self) -> u32 {
-        self.inner
-            .try_read()
-            .map(|r| r.height)
-            .unwrap_or(1080)
+        self.inner.try_read().map(|r| r.height).unwrap_or(1080)
     }
 
     /// Capture one frame, return (bytes, width, height, seq).
@@ -80,19 +74,14 @@ impl ScreenCapture {
     }
 
     pub fn last_frame(&self) -> Option<Vec<u8>> {
-        self.last_frame
-            .try_read()
-            .ok()
-            .and_then(|f| f.clone())
+        self.last_frame.try_read().ok().and_then(|f| f.clone())
     }
 }
 
 #[cfg(windows)]
 fn primary_monitor_size() -> (u32, u32) {
     unsafe {
-        let hdc = windows::Win32::Graphics::Gdi::GetDC(
-            windows::Win32::Foundation::HWND::default(),
-        );
+        let hdc = windows::Win32::Graphics::Gdi::GetDC(windows::Win32::Foundation::HWND::default());
         let w = windows::Win32::Graphics::Gdi::GetDeviceCaps(
             hdc,
             windows::Win32::Graphics::Gdi::HORZRES,
@@ -101,10 +90,7 @@ fn primary_monitor_size() -> (u32, u32) {
             hdc,
             windows::Win32::Graphics::Gdi::VERTRES,
         );
-        windows::Win32::Graphics::Gdi::ReleaseDC(
-            windows::Win32::Foundation::HWND::default(),
-            hdc,
-        );
+        windows::Win32::Graphics::Gdi::ReleaseDC(windows::Win32::Foundation::HWND::default(), hdc);
         (w as u32, h as u32)
     }
 }
@@ -120,17 +106,7 @@ fn capture_primary_monitor_rgba(w: u32, h: u32) -> Result<Vec<u8>, Box<dyn std::
         let hbm = CreateCompatibleBitmap(hdc_screen, w as i32, h as i32);
         let old: HGDIOBJ = SelectObject(hdc_mem, hbm);
 
-        let bitblt_ok = BitBlt(
-            hdc_mem,
-            0,
-            0,
-            w as i32,
-            h as i32,
-            hdc_screen,
-            0,
-            0,
-            SRCCOPY,
-        );
+        let bitblt_ok = BitBlt(hdc_mem, 0, 0, w as i32, h as i32, hdc_screen, 0, 0, SRCCOPY);
         if bitblt_ok.is_err() {
             return Err("BitBlt failed".into());
         }

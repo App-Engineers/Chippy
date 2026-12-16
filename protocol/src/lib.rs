@@ -5,5 +5,3 @@ pub mod messages;
 
 pub use capability::CapabilityLevel;
 pub use messages::{ClientMessage, ServerMessage};
-
-

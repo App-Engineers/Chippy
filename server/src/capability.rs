@@ -1,44 +1,107 @@
-//! Capability manager.
+//! Shared permission state for all connected clients.
 
-use chippy_protocol::CapabilityLevel;
+use chippy_protocol::{
+    messages::{Permissions, Settings},
+    CapabilityLevel,
+};
 use std::sync::Arc;
 use tokio::sync::RwLock;
 
 #[derive(Clone, Debug)]
 pub struct CapabilityManager {
-    pub(crate) inner: Arc<RwLock<CapabilityLevel>>,
+    inner: Arc<RwLock<State>>,
+}
+
+#[derive(Clone, Copy, Debug)]
+struct State {
+    level: CapabilityLevel,
+    permissions: Permissions,
 }
 
 impl CapabilityManager {
     pub fn new(level: CapabilityLevel) -> Self {
+        Self::from_state(State {
+            level,
+            permissions: Permissions {
+                view_screen: false,
+                chat: false,
+                input: false,
+                filesystem: false,
+            },
+        })
+    }
+
+    pub fn from_settings(settings: &Settings) -> Self {
+        Self::from_state(State {
+            level: settings.capability,
+            permissions: settings.permissions,
+        })
+    }
+
+    fn from_state(state: State) -> Self {
         Self {
-            inner: Arc::new(RwLock::new(level)),
+            inner: Arc::new(RwLock::new(state)),
+        }
+    }
+
+    pub fn update_settings(&self, settings: &Settings) {
+        if let Ok(mut state) = self.inner.try_write() {
+            state.level = settings.capability;
+            state.permissions = settings.permissions;
         }
     }
 
     pub fn level(&self) -> CapabilityLevel {
         self.inner
             .try_read()
-            .map(|r| *r)
+            .map(|state| state.level)
             .unwrap_or(CapabilityLevel::Strict)
     }
 
     pub fn set_level(&self, level: CapabilityLevel) {
-        if let Ok(mut l) = self.inner.try_write() {
-            *l = level;
+        if let Ok(mut state) = self.inner.try_write() {
+            state.level = level;
         }
     }
 
+    pub fn allows_screen(&self) -> bool {
+        self.inner
+            .try_read()
+            .map(|state| state.permissions.view_screen)
+            .unwrap_or(false)
+    }
+
     pub fn allows_input(&self) -> bool {
-        self.level().allows_input()
+        self.inner
+            .try_read()
+            .map(|state| match state.level {
+                CapabilityLevel::Strict => false,
+                CapabilityLevel::Default | CapabilityLevel::Full => true,
+                CapabilityLevel::Custom => state.permissions.input,
+            })
+            .unwrap_or(false)
     }
 
     pub fn allows_chat(&self) -> bool {
-        self.level().allows_chat()
+        self.inner
+            .try_read()
+            .map(|state| match state.level {
+                CapabilityLevel::Strict => false,
+                CapabilityLevel::Default | CapabilityLevel::Full => true,
+                CapabilityLevel::Custom => state.permissions.chat,
+            })
+            .unwrap_or(false)
     }
 
     pub fn allows_filesystem(&self) -> bool {
-        self.level().allows_filesystem()
+        self.inner
+            .try_read()
+            .map(|state| match state.level {
+                CapabilityLevel::Full => true,
+                CapabilityLevel::Custom => state.permissions.filesystem,
+                CapabilityLevel::Strict | CapabilityLevel::Default => false,
+            })
+            .unwrap_or(false)
     }
 }
 

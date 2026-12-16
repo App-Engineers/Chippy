@@ -1,0 +1,182 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Chippy Setup — visual preview</title>
+  <style>
+    :root {
+      color-scheme: light;
+      --paper: #f4ecdd;
+      --cream: #fffaf1;
+      --oat: #efe3cf;
+      --ink: #493329;
+      --muted: #806b5b;
+      --cookie: #dca45f;
+      --berry: #b96851;
+      --leaf: #718d69;
+      --line: #d9c7ae;
+      font-family: "Segoe UI", system-ui, sans-serif;
+    }
+    * { box-sizing: border-box; }
+    body {
+      min-height: 100vh; margin: 0; padding: 32px;
+      display: grid; place-items: center;
+      color: var(--ink); background: #e7ddcd;
+    }
+    button, input { font: inherit; }
+    .window {
+      width: min(850px, 100%); min-height: 526px; overflow: hidden;
+      display: grid; grid-template-columns: 255px 1fr;
+      background: var(--cream); border: 1px solid #cab69b; border-radius: 18px;
+      box-shadow: 0 24px 70px #49332925, 0 3px 10px #49332912;
+    }
+    aside {
+      display: flex; flex-direction: column; align-items: center; text-align: center;
+      padding: 34px 24px 22px; color: var(--ink); background: var(--paper);
+      border-right: 1px solid var(--line);
+    }
+    .cookie { width: 108px; height: 108px; filter: drop-shadow(0 7px 0 #49332912); }
+    .eyebrow { margin: 25px 0 8px; color: var(--berry); font-size: 11px; font-weight: 750; letter-spacing: .14em; text-transform: uppercase; }
+    aside h1 { margin: 0; font: 700 31px/1.05 Georgia, serif; letter-spacing: -.04em; }
+    .tagline { max-width: 185px; margin: 10px 0 0; color: var(--muted); font: italic 15px/1.4 Georgia, serif; }
+    .local { margin-top: auto; display: inline-flex; align-items: center; gap: 8px; color: var(--muted); font-size: 11px; }
+    .dot { width: 8px; height: 8px; border-radius: 50%; background: var(--leaf); }
+    main { display: flex; flex-direction: column; min-width: 0; padding: 33px 38px 24px; }
+    .steps { display: flex; align-items: center; gap: 8px; margin-bottom: 28px; color: #a18a76; font-size: 11px; }
+    .step { display: inline-flex; align-items: center; gap: 7px; white-space: nowrap; }
+    .step b { display: grid; width: 23px; height: 23px; place-items: center; border: 1px solid var(--line); border-radius: 50%; font-size: 11px; }
+    .step.active { color: var(--ink); font-weight: 700; }
+    .step.active b { border-color: var(--cookie); background: #f6e7d0; }
+    .connector { flex: 1; height: 1px; min-width: 12px; background: var(--line); }
+    .page { flex: 1; animation: appear .18s ease-out; }
+    @keyframes appear { from { opacity: .3; transform: translateY(4px); } to { opacity: 1; transform: none; } }
+    h2 { margin: 0 0 9px; font: 700 26px/1.18 Georgia, serif; letter-spacing: -.025em; }
+    .lede { margin: 0 0 23px; color: var(--muted); font-size: 13px; line-height: 1.65; }
+    .card { padding: 16px; border: 1px solid var(--line); border-radius: 12px; background: #fffdf8; }
+    .feature { display: grid; grid-template-columns: 30px 1fr; gap: 12px; align-items: start; }
+    .feature + .feature { margin-top: 15px; padding-top: 15px; border-top: 1px solid #eee4d6; }
+    .feature-icon { display: grid; width: 30px; height: 30px; place-items: center; border-radius: 9px; background: #f5e8d5; color: var(--berry); font-size: 15px; }
+    .feature strong { display: block; margin: 1px 0 4px; font-size: 13px; }
+    .feature span { display: block; color: var(--muted); font-size: 11px; line-height: 1.5; }
+    .field-label { display: block; margin: 18px 0 7px; font-size: 12px; font-weight: 700; }
+    .path { display: flex; gap: 8px; }
+    input[type=text] { flex: 1; min-width: 0; padding: 10px 11px; color: var(--ink); border: 1px solid var(--line); border-radius: 8px; background: white; font-size: 12px; }
+    .browse { padding: 0 12px; border: 1px solid var(--line); border-radius: 8px; background: var(--paper); color: var(--ink); font-size: 11px; }
+    .checkrow { display: flex; gap: 10px; align-items: flex-start; margin: 15px 0 0; color: var(--ink); font-size: 12px; line-height: 1.45; }
+    input[type=checkbox] { accent-color: var(--leaf); margin: 2px 0 0; }
+    .fine { color: var(--muted); font-size: 11px; }
+    .progress { height: 8px; margin: 20px 0 8px; overflow: hidden; border-radius: 99px; background: var(--oat); }
+    .progress > i { display: block; width: 0; height: 100%; border-radius: inherit; background: var(--leaf); transition: width 1.1s ease; }
+    .ready-cookie { width: 72px; height: 72px; margin: 4px 0 12px; }
+    .footer { display: flex; align-items: center; justify-content: space-between; gap: 12px; margin-top: 26px; padding-top: 18px; border-top: 1px solid #eee4d6; }
+    .footnote { max-width: 280px; color: var(--muted); font-size: 10px; line-height: 1.45; }
+    .actions { display: flex; gap: 9px; }
+    .btn { min-width: 84px; padding: 10px 15px; border: 1px solid var(--line); border-radius: 9px; background: transparent; color: var(--ink); cursor: pointer; font-size: 12px; font-weight: 650; }
+    .btn:hover { background: #f7f0e5; }
+    .btn.primary { border-color: var(--berry); background: var(--berry); color: white; }
+    .btn.primary:hover { background: #a85d48; }
+    .preview-note { position: fixed; bottom: 9px; color: #806b5b; font-size: 10px; }
+    @media (max-width: 620px) {
+      body { padding: 12px; }
+      .window { grid-template-columns: 1fr; }
+      aside { min-height: 150px; padding: 18px; border-right: 0; border-bottom: 1px solid var(--line); }
+      .cookie { width: 62px; height: 62px; }
+      .eyebrow { margin-top: 9px; }
+      .tagline, .local { display: none; }
+      main { min-height: 430px; padding: 24px 20px 18px; }
+      .steps { gap: 5px; margin-bottom: 20px; font-size: 10px; }
+      .step { gap: 4px; }
+      .footer { align-items: flex-end; }
+    }
+    @media (prefers-reduced-motion: reduce) { *, *::before, *::after { animation-duration: .01ms !important; transition-duration: .01ms !important; } }
+  </style>
+</head>
+<body>
+  <div class="window" role="application" aria-label="Chippy setup visual preview">
+    <aside>
+      <img class="cookie" src="../icon/chippy_cookie.svg" alt="Chippy, the chocolate chip cookie">
+      <p class="eyebrow">A small desktop companion</p>
+      <h1>Chippy</h1>
+      <p class="tagline">a little cookie, a lot of help</p>
+      <div class="local"><i class="dot"></i> Runs on this computer</div>
+    </aside>
+    <main>
+      <div class="steps" aria-label="Setup progress">
+        <span class="step active" data-step="0"><b>1</b> Welcome</span><i class="connector"></i>
+        <span class="step" data-step="1"><b>2</b> Options</span><i class="connector"></i>
+        <span class="step" data-step="2"><b>3</b> Install</span><i class="connector"></i>
+        <span class="step" data-step="3"><b>4</b> Ready</span>
+      </div>
+      <section class="page" id="page"></section>
+      <div class="footer">
+        <span class="footnote" id="footnote">Local-first setup. No account or cloud service is required to install.</span>
+        <div class="actions" id="actions"></div>
+      </div>
+    </main>
+  </div>
+  <div class="preview-note">Interactive visual study · buttons preview the setup flow; they do not install software.</div>
+  <script>
+    const cookie = '<img class="ready-cookie" src="../icon/chippy_cookie.svg" alt="">';
+    const pages = [
+      {
+        title: 'Let’s get Chippy set up.',
+        copy: 'A friendly little desktop companion, ready to open when you are. This installer puts Chippy and its local service in one place.',
+        body: `<div class="card">
+          <div class="feature"><i class="feature-icon">⌂</i><div><strong>Made for your Windows desktop</strong><span>Chippy runs locally. Your screen stays private unless you turn screen sharing on.</span></div></div>
+          <div class="feature"><i class="feature-icon">☕</i><div><strong>Your assistant, your choice</strong><span>Connect a supported coding assistant or an API provider after setup.</span></div></div>
+          <div class="feature"><i class="feature-icon">♡</i><div><strong>Permissions stay in your hands</strong><span>Pick Strict, Default, Full, or Custom inside Chippy.</span></div></div>
+        </div>`,
+        back: false, next: 'Continue'
+      },
+      {
+        title: 'Choose your setup.',
+        copy: 'Pick where Chippy lives and how you want to open it.',
+        body: `<label class="field-label" for="installPath">Install folder</label>
+          <div class="path"><input type="text" id="installPath" value="C:\\Program Files\\Chippy" aria-label="Install folder"><button class="browse" type="button">Browse…</button></div>
+          <label class="checkrow"><input type="checkbox" checked><span><strong>Create a desktop shortcut</strong><br><span class="fine">Open Chippy from your desktop whenever you need it.</span></span></label>
+          <label class="checkrow"><input type="checkbox" checked><span><strong>Launch Chippy when setup finishes</strong><br><span class="fine">You can change startup behavior later in settings.</span></span></label>
+          <p class="fine" style="margin-top:17px">Provider apps and sign-ins are configured separately in Chippy.</p>`,
+        back: true, next: 'Install'
+      },
+      {
+        title: 'Making a little room for Chippy…',
+        copy: 'Installing the desktop app and its local companion service.',
+        body: `<div class="card" style="margin-top:26px"><div class="feature"><i class="feature-icon">✓</i><div><strong id="installStatus">Preparing files</strong><span id="installDetail">This usually only takes a moment.</span></div></div><div class="progress"><i id="progress"></i></div><span class="fine">Installing for this computer</span></div>`,
+        back: false, next: 'Installing…'
+      },
+      {
+        title: 'All set. Chippy is ready.',
+        copy: 'Open Chippy and choose which assistant you’d like to connect. Screen sharing starts turned off.',
+        body: `<div class="card" style="text-align:center;padding:24px">${cookie}<div style="font:700 17px Georgia,serif;margin-bottom:5px">Nice and easy.</div><span class="fine">Chippy is installed on this computer.</span></div>
+          <label class="checkrow"><input type="checkbox" checked><span>Open Chippy now</span></label>`,
+        back: false, next: 'Finish'
+      }
+    ];
+    let current = 0;
+    let installTimer;
+    function render() {
+      const p = pages[current];
+      document.querySelectorAll('.step').forEach((el, i) => el.classList.toggle('active', i === current));
+      document.getElementById('page').innerHTML = `<h2>${p.title}</h2><p class="lede">${p.copy}</p>${p.body}`;
+      document.getElementById('footnote').textContent = current === 1 ? 'You can change these choices later.' : current === 3 ? 'Chippy · local-first desktop companion' : 'Local-first setup. No account or cloud service is required to install.';
+      document.getElementById('actions').innerHTML = `${p.back ? '<button class="btn" id="back">Back</button>' : ''}<button class="btn primary" id="next">${p.next}</button>`;
+      document.getElementById('back')?.addEventListener('click', () => { current = Math.max(0, current - 1); render(); });
+      document.getElementById('next').addEventListener('click', advance);
+    }
+    function advance() {
+      if (current < 2) { current++; render(); if (current === 2) animateInstall(); }
+      else if (current === 2) { current++; render(); }
+      else { document.getElementById('page').innerHTML = '<h2>Thanks for trying the preview.</h2><p class="lede">This is only a visual mockup. Close this tab to return.</p>'; document.getElementById('actions').innerHTML = ''; }
+    }
+    function animateInstall() {
+      const bar = document.getElementById('progress');
+      const status = document.getElementById('installStatus');
+      const detail = document.getElementById('installDetail');
+      requestAnimationFrame(() => { if (bar) bar.style.width = '100%'; });
+      installTimer = setTimeout(() => { if (status) status.textContent = 'Chippy is ready'; if (detail) detail.textContent = 'Your app and local service are installed.'; }, 1200);
+    }
+    render();
+  </script>
+</body>
+</html>

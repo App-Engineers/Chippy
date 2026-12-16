@@ -10,4 +10,4 @@
 *.log
 .env
 .DS_Thumbs
-.github/workflows/build.yml
+installer/output/

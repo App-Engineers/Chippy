@@ -24,7 +24,10 @@ impl Default for CapabilityLevel {
 
 impl CapabilityLevel {
     pub fn allows_input(self) -> bool {
-        matches!(self, CapabilityLevel::Default | CapabilityLevel::Full | CapabilityLevel::Custom)
+        matches!(
+            self,
+            CapabilityLevel::Default | CapabilityLevel::Full | CapabilityLevel::Custom
+        )
     }
 
     pub fn allows_chat(self) -> bool {
@@ -47,5 +50,3 @@ impl CapabilityLevel {
         }
     }
 }
-
-

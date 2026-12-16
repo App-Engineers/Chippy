@@ -69,7 +69,11 @@ impl AuthManager {
                                     .as_nanos()
                             )
                         });
-                    (true, Some(id.clone()), ServerMessage::AuthOk { client_id: id })
+                    (
+                        true,
+                        Some(id.clone()),
+                        ServerMessage::AuthOk { client_id: id },
+                    )
                 } else {
                     (
                         false,
