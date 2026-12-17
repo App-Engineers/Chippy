@@ -1,554 +1,269 @@
-<!DOCTYPE html>
+<!doctype html>
 <html lang="en">
 <head>
-<meta charset="UTF-8">
-<meta name="viewport" content="width=device-width, initial-scale=1.0">
-<title>Chippy — Local Remote Control for AI Agents</title>
-<meta name="description" content="Open source remote-control desktop app. View your screen, chat, and control mouse/keyboard from an AI agent — with strict capability enforcement.">
-<link rel="preconnect" href="https://fonts.googleapis.com">
-<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-<link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700;800&family=JetBrains+Mono:wght@400;500&display=swap" rel="stylesheet">
-<style>
-  * { box-sizing: border-box; margin: 0; padding: 0; }
-  :root {
-    --bg: #050608;
-    --surface: #0c0e13;
-    --card: #111319;
-    --accent: #7c5cff;
-    --accent-glow: rgba(124, 92, 255, 0.15);
-    --accent-hover: #8f71ff;
-    --text: #f3f4f6;
-    --muted: #9ca3af;
-    --border: #1f232e;
-    --success: #22c55e;
-    --warn: #eab308;
-    --danger: #ef4444;
-  }
-  html { scroll-behavior: smooth; }
-  body {
-    font-family: 'Inter', -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
-    background: var(--bg);
-    color: var(--text);
-    line-height: 1.6;
-    overflow-x: hidden;
-  }
-  a { color: var(--accent); text-decoration: none; }
-  a:hover { color: var(--accent-hover); }
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#f4ecdd">
+  <meta name="description" content="Meet Chippy: a local-first Windows desktop companion with a little cookie face, a floating chat, and capability settings you control.">
+  <link rel="icon" type="image/svg+xml" href="./chippy_cookie.svg">
+  <title>Chippy — a little helper, on your desktop</title>
+  <style>
+    :root {
+      color-scheme: light;
+      --paper: #f4ecdd;
+      --cream: #fffaf1;
+      --oat: #eee1cc;
+      --cookie: #dca45f;
+      --cocoa: #493329;
+      --tea: #806b5b;
+      --berry: #b96851;
+      --leaf: #718d69;
+      --line: #d9c7ae;
+      --serif: Georgia, "Times New Roman", serif;
+      --sans: "Segoe UI", system-ui, -apple-system, BlinkMacSystemFont, sans-serif;
+      font-family: var(--sans);
+      color: var(--cocoa);
+      background: var(--paper);
+      font-synthesis: none;
+      text-rendering: optimizeLegibility;
+    }
+    *, *::before, *::after { box-sizing: border-box; }
+    html { scroll-behavior: smooth; }
+    body {
+      margin: 0;
+      min-width: 320px;
+      background-color: var(--paper);
+      background-image: radial-gradient(#8c715018 .65px, transparent .65px);
+      background-size: 9px 9px;
+      line-height: 1.6;
+    }
+    a { color: inherit; text-decoration-thickness: 1px; text-underline-offset: 3px; }
+    a:hover { color: var(--berry); }
+    button, a { -webkit-tap-highlight-color: transparent; }
+    :focus-visible { outline: 3px solid #b9685180; outline-offset: 3px; }
+    .wrap { width: min(1100px, calc(100% - 48px)); margin-inline: auto; }
 
-  /* Background gradient orbs */
-  .orb {
-    position: fixed;
-    border-radius: 50%;
-    filter: blur(80px);
-    z-index: -1;
-    opacity: 0.6;
-  }
-  .orb-1 { top: -10%; left: -10%; width: 500px; height: 500px; background: var(--accent); }
-  .orb-2 { bottom: -15%; right: -10%; width: 600px; height: 600px; background: #4f46e5; }
+    .topbar { position: relative; z-index: 2; border-bottom: 1px solid #49332916; background: #f4ecdded; }
+    .nav { min-height: 76px; display: flex; align-items: center; justify-content: space-between; gap: 24px; }
+    .brand { display: inline-flex; align-items: center; gap: 10px; color: var(--cocoa); text-decoration: none; }
+    .brand img { width: 39px; height: 39px; }
+    .brand-name { font: 700 25px/1 var(--serif); letter-spacing: -.04em; }
+    .nav-links { display: flex; align-items: center; gap: 28px; padding: 0; list-style: none; }
+    .nav-links a { color: var(--tea); font-size: 13px; font-weight: 600; text-decoration: none; }
+    .nav-links a:hover { color: var(--cocoa); }
+    .nav-cta { padding: 9px 14px; border: 1px solid var(--line); border-radius: 9px; background: var(--cream); }
 
-  /* Header */
-  header {
-    position: sticky;
-    top: 0;
-    z-index: 100;
-    background: rgba(5, 6, 8, 0.8);
-    backdrop-filter: blur(12px);
-    border-bottom: 1px solid var(--border);
-    padding: 1rem 2rem;
-  }
-  .header-inner {
-    max-width: 1100px;
-    margin: 0 auto;
-    display: flex;
-    align-items: center;
-    justify-content: space-between;
-  }
-  .logo {
-    font-weight: 800;
-    font-size: 1.5rem;
-    letter-spacing: -0.5px;
-    background: linear-gradient(135deg, #fff, var(--accent));
-    -webkit-background-clip: text;
-    -webkit-text-fill-color: transparent;
-  }
-  .nav-links {
-    display: flex;
-    gap: 2rem;
-    list-style: none;
-  }
-  .nav-links a {
-    color: var(--muted);
-    font-size: 0.9rem;
-    font-weight: 500;
-    transition: color 0.2s;
-  }
-  .nav-links a:hover { color: var(--text); }
+    .hero { padding: 82px 0 66px; }
+    .hero-grid { display: grid; grid-template-columns: 1.04fr .96fr; align-items: center; gap: clamp(38px, 7vw, 84px); }
+    .kicker { display: inline-flex; align-items: center; gap: 9px; color: var(--tea); font-size: 11px; font-weight: 750; letter-spacing: .13em; text-transform: uppercase; }
+    .kicker::before { content: ""; width: 8px; height: 8px; border-radius: 50%; background: var(--leaf); }
+    h1, h2, h3, p { margin-top: 0; }
+    h1 { max-width: 590px; margin: 18px 0; font: 700 clamp(44px, 6vw, 70px)/.99 var(--serif); letter-spacing: -.052em; }
+    .hero-copy { max-width: 540px; margin-bottom: 26px; color: var(--tea); font-size: 16px; line-height: 1.78; }
+    .actions { display: flex; flex-wrap: wrap; gap: 10px; }
+    .button { min-height: 46px; display: inline-flex; align-items: center; justify-content: center; gap: 9px; padding: 11px 16px; border: 1px solid var(--cocoa); border-radius: 9px; background: var(--cocoa); color: var(--cream); font-size: 13px; font-weight: 700; text-decoration: none; transition: background .16s ease, transform .16s ease; }
+    .button:hover { background: #604437; color: #fffaf1; transform: translateY(-1px); }
+    .button.secondary { border-color: var(--line); background: var(--cream); color: var(--cocoa); }
+    .button.secondary:hover { background: white; }
+    .build-note { margin: 18px 0 0; color: var(--tea); font-size: 11px; }
 
-  /* Hero */
-  .hero {
-    max-width: 1100px;
-    margin: 0 auto;
-    padding: 6rem 2rem 4rem;
-    text-align: center;
-  }
-  .hero-eyebrow {
-    font-size: 0.85rem;
-    font-weight: 600;
-    letter-spacing: 0.15em;
-    text-transform: uppercase;
-    color: var(--accent);
-    margin-bottom: 1rem;
-    display: inline-block;
-  }
-  .hero h1 {
-    font-size: clamp(2.5rem, 5vw, 4.5rem);
-    font-weight: 800;
-    line-height: 1.1;
-    margin-bottom: 1.5rem;
-    letter-spacing: -0.02em;
-  }
-  .hero p {
-    font-size: 1.25rem;
-    color: var(--muted);
-    max-width: 600px;
-    margin: 0 auto 2.5rem;
-    line-height: 1.7;
-  }
-  .hero-actions {
-    display: flex;
-    gap: 1rem;
-    justify-content: center;
-    flex-wrap: wrap;
-  }
-  .btn {
-    display: inline-flex;
-    align-items: center;
-    gap: 0.5rem;
-    padding: 1rem 2rem;
-    border-radius: 10px;
-    font-weight: 600;
-    font-size: 1rem;
-    border: none;
-    cursor: pointer;
-    transition: transform 0.2s, box-shadow 0.2s, background 0.2s;
-  }
-  .btn:hover { transform: translateY(-2px); }
-  .btn:active { transform: translateY(0); }
-  .btn-primary {
-    background: linear-gradient(135deg, var(--accent), #6b4ef2);
-    color: #fff;
-    box-shadow: 0 0 20px var(--accent-glow);
-  }
-  .btn-primary:hover { box-shadow: 0 0 30px var(--accent-glow); }
-  .btn-secondary {
-    background: var(--surface);
-    color: var(--text);
-    border: 1px solid var(--border);
-  }
-  .btn-secondary:hover { border-color: var(--muted); background: #161823; }
-  .btn-icon { font-size: 1.25rem; }
+    .demo { position: relative; min-height: 398px; display: grid; place-items: center; padding: 26px; border: 1px solid var(--line); border-radius: 20px; background: #eee2cf; }
+    .demo::before, .demo::after { content: ""; position: absolute; border-radius: 50%; pointer-events: none; }
+    .demo::before { width: 215px; height: 215px; top: 30px; right: 24px; background: #e8d0aa70; }
+    .demo::after { width: 12px; height: 12px; top: 62px; left: 42px; background: var(--berry); box-shadow: 25px 57px 0 -4px var(--leaf), -4px 269px 0 -4px var(--cookie); }
+    .demo-cookie { position: absolute; z-index: 1; top: 24px; left: 50%; width: 96px; height: 96px; transform: translateX(-50%); filter: drop-shadow(0 8px 0 #49332912); animation: settle 4.6s ease-in-out infinite; }
+    .chat-card { position: relative; z-index: 1; width: min(100%, 385px); margin-top: 76px; padding: 17px; border: 1px solid #bda88e; border-radius: 15px; background: var(--cream); box-shadow: 0 13px 28px #49332912; }
+    .chat-top { display: flex; align-items: center; gap: 8px; padding-bottom: 12px; border-bottom: 1px solid #eee4d6; font-size: 12px; }
+    .chat-top strong { font-size: 13px; }
+    .status { margin-left: auto; color: var(--leaf); font-size: 11px; }
+    .bubble { max-width: 88%; margin-top: 13px; padding: 10px 12px; border-radius: 11px 11px 11px 4px; background: #f0e5d3; color: #614e40; font-size: 12px; line-height: 1.55; }
+    .bubble.user { margin-left: auto; border-radius: 11px 11px 4px 11px; background: #e7c6a3; color: var(--cocoa); }
+    .composer { display: flex; align-items: center; gap: 9px; margin-top: 15px; padding: 9px 10px; border: 1px solid var(--line); border-radius: 10px; background: white; color: #a18e7b; font-size: 11px; }
+    .composer-mark { color: var(--berry); font-size: 16px; }
+    .send { width: 25px; height: 25px; display: grid; place-items: center; margin-left: auto; border-radius: 7px; background: var(--berry); color: white; font-size: 15px; }
+    .demo-foot { position: absolute; right: 17px; bottom: 14px; color: var(--tea); font-size: 10px; }
+    @keyframes settle { 0%, 100% { transform: translate(-50%, 0) rotate(-1deg); } 50% { transform: translate(-50%, -3px) rotate(1deg); } }
 
-  /* Download Section */
-  .download {
-    background: var(--surface);
-    border: 1px solid var(--border);
-    border-radius: 20px;
-    padding: 3rem 2rem;
-    margin: 0 auto 4rem;
-    max-width: 700px;
-    text-align: center;
-    position: relative;
-    overflow: hidden;
-  }
-  .download::before {
-    content: '';
-    position: absolute;
-    top: 0; left: 0; right: 0; height: 2px;
-    background: linear-gradient(90deg, transparent, var(--accent), transparent);
-  }
-  .download h2 { font-size: 1.75rem; margin-bottom: 0.75rem; }
-  .download p { color: var(--muted); margin-bottom: 2rem; }
-  .download-grid {
-    display: grid;
-    grid-template-columns: 1fr;
-    gap: 1rem;
-    margin-bottom: 2rem;
-  }
-  .download-item {
-    display: flex;
-    align-items: center;
-    gap: 1rem;
-    background: var(--card);
-    border: 1px solid var(--border);
-    border-radius: 12px;
-    padding: 1.25rem;
-    text-align: left;
-  }
-  .download-icon {
-    width: 48px; height: 48px;
-    background: var(--accent-glow);
-    border-radius: 10px;
-    display: flex; align-items: center; justify-content: center;
-    font-size: 1.5rem;
-    flex-shrink: 0;
-  }
-  .download-info h3 { font-size: 1.1rem; margin-bottom: 0.25rem; }
-  .download-info p { font-size: 0.85rem; color: var(--muted); margin: 0; }
-  .download-btn {
-    margin-left: auto;
-    padding: 0.75rem 1.5rem;
-    background: var(--accent);
-    color: #fff;
-    border-radius: 8px;
-    font-weight: 600;
-    border: none;
-    cursor: pointer;
-  }
-  .download-btn:hover { background: var(--accent-hover); }
+    .strip { border-block: 1px solid #49332916; background: #fff9ef80; }
+    .strip-inner { min-height: 66px; display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 14px 32px; color: var(--tea); font-size: 12px; }
+    .strip-item { display: inline-flex; align-items: center; gap: 8px; }
+    .strip-item b { color: var(--cocoa); }
+    .dot { width: 8px; height: 8px; display: inline-block; border-radius: 50%; background: var(--leaf); }
 
-  /* Sections */
-  section { padding: 4rem 2rem; }
-  .container { max-width: 1100px; margin: 0 auto; }
-  h2 {
-    font-size: 2rem;
-    font-weight: 700;
-    margin-bottom: 1rem;
-    letter-spacing: -0.01em;
-  }
-  .section-intro {
-    color: var(--muted);
-    margin-bottom: 3rem;
-    font-size: 1.1rem;
-  }
+    section.content { padding: 78px 0; }
+    .section-heading { max-width: 690px; margin-bottom: 30px; }
+    .section-heading h2 { margin: 10px 0 12px; font: 700 clamp(30px, 4vw, 43px)/1.06 var(--serif); letter-spacing: -.04em; }
+    .section-heading p { margin: 0; color: var(--tea); font-size: 14px; line-height: 1.75; }
+    .feature-grid { display: grid; grid-template-columns: repeat(3, 1fr); gap: 13px; }
+    .feature { min-height: 188px; padding: 21px; border: 1px solid var(--line); border-radius: 13px; background: #fffaf1d9; }
+    .feature-mark { width: 34px; height: 34px; display: grid; place-items: center; margin-bottom: 17px; border: 1px solid #d9c7ae; border-radius: 9px; background: #f4e8d7; color: var(--berry); font-size: 15px; font-weight: 700; }
+    .feature h3 { margin: 0 0 7px; font: 700 17px/1.2 var(--serif); }
+    .feature p { margin: 0; color: var(--tea); font-size: 12px; line-height: 1.65; }
 
-  /* Install Steps */
-  .steps {
-    display: grid;
-    grid-template-columns: repeat(auto-fit, minmax(240px, 1fr));
-    gap: 1.5rem;
-    margin-bottom: 3rem;
-  }
-  .step {
-    background: var(--card);
-    border: 1px solid var(--border);
-    border-radius: 16px;
-    padding: 2rem 1.5rem;
-    position: relative;
-    transition: border-color 0.2s;
-  }
-  .step:hover { border-color: var(--accent); }
-  .step-number {
-    display: inline-flex;
-    align-items: center; justify-content: center;
-    width: 40px; height: 40px;
-    background: var(--accent-glow);
-    color: var(--accent);
-    border-radius: 10px;
-    font-weight: 700;
-    font-size: 1.25rem;
-    margin-bottom: 1.25rem;
-  }
-  .step h3 { font-size: 1.1rem; margin-bottom: 0.75rem; }
-  .step p { font-size: 0.9rem; color: var(--muted); margin-bottom: 1rem; }
-  .step code {
-    display: block;
-    background: #0a0b0f;
-    border: 1px solid var(--border);
-    border-radius: 8px;
-    padding: 1rem;
-    font-family: 'JetBrains Mono', monospace;
-    font-size: 0.85rem;
-    color: #a5b4fc;
-    margin-top: 0.5rem;
-    overflow-x: auto;
-  }
+    .privacy { display: grid; grid-template-columns: .86fr 1.14fr; gap: 42px; align-items: start; padding: 28px; border: 1px solid var(--line); border-radius: 15px; background: #ede0ca; }
+    .privacy h2 { margin: 8px 0 12px; font: 700 33px/1.05 var(--serif); letter-spacing: -.035em; }
+    .privacy p { margin: 0; color: var(--tea); font-size: 13px; line-height: 1.75; }
+    .privacy-list { display: grid; gap: 0; margin: 0; padding: 0; list-style: none; }
+    .privacy-list li { display: grid; grid-template-columns: 20px 1fr; gap: 9px; padding: 12px 0; border-bottom: 1px solid #4933291a; color: var(--tea); font-size: 12px; line-height: 1.6; }
+    .privacy-list li:last-child { border: 0; }
+    .privacy-list b { color: var(--cocoa); }
+    .tick { color: var(--leaf); font-weight: 800; }
 
-  /* Capability Table */
-  .cap-table {
-    width: 100%;
-    border-collapse: separate;
-    border-spacing: 0;
-    background: var(--card);
-    border: 1px solid var(--border);
-    border-radius: 16px;
-    overflow: hidden;
-    margin-bottom: 3rem;
-  }
-  .cap-table th, .cap-table td {
-    padding: 1.25rem 1.5rem;
-    text-align: left;
-    border-bottom: 1px solid var(--border);
-  }
-  .cap-table th { background: var(--surface); font-weight: 600; color: var(--text); font-size: 0.9rem; }
-  .cap-table tr:last-child td { border-bottom: none; }
-  .cap-table tr:hover { background: rgba(255,255,255,0.02); }
-  .badge-yes { color: var(--success); font-weight: 600; }
-  .badge-no { color: #ef4444; font-weight: 600; }
-  .badge-limited { color: var(--warn); font-weight: 600; }
+    .try { padding: 26px; border: 1px solid var(--line); border-radius: 15px; background: var(--cream); }
+    .try-grid { display: grid; grid-template-columns: 1fr auto; align-items: center; gap: 28px; }
+    .try h2 { margin: 8px 0; font: 700 30px/1.08 var(--serif); letter-spacing: -.035em; }
+    .try p { max-width: 650px; margin: 0; color: var(--tea); font-size: 13px; line-height: 1.7; }
+    .requirements { margin-top: 14px !important; font-size: 11px !important; }
 
-  /* Code block */
-  .code-wrap {
-    background: #0a0b0f;
-    border: 1px solid var(--border);
-    border-radius: 12px;
-    padding: 1.5rem;
-    margin: 2rem 0;
-    overflow-x: auto;
-  }
-  .code-wrap pre { margin: 0; }
-  .code-wrap code {
-    font-family: 'JetBrains Mono', monospace;
-    font-size: 0.85rem;
-    color: #d4d4d4;
-  }
+    .footer { padding: 26px 0 34px; border-top: 1px solid #4933291a; }
+    .footer-inner { display: flex; align-items: center; justify-content: space-between; gap: 16px; }
+    .footer-brand { display: flex; align-items: center; gap: 8px; font: 700 17px var(--serif); }
+    .footer-brand img { width: 28px; height: 28px; }
+    .footer-links { display: flex; flex-wrap: wrap; gap: 18px; color: var(--tea); font-size: 11px; }
+    .footer-links a { text-decoration: none; }
+    .smallprint { margin: 11px 0 0; color: var(--tea); font-size: 10px; }
 
-  /* Grid */
-  .grid {
-    display: grid;
-    grid-template-columns: repeat(auto-fit, minmax(280px, 1fr));
-    gap: 1.5rem;
-  }
-  .feature-card {
-    background: var(--card);
-    border: 1px solid var(--border);
-    border-radius: 16px;
-    padding: 2rem;
-    transition: transform 0.2s, border-color 0.2s;
-  }
-  .feature-card:hover { transform: translateY(-4px); border-color: var(--accent); }
-  .feature-icon {
-    width: 48px; height: 48px;
-    background: var(--accent-glow);
-    border-radius: 12px;
-    display: flex; align-items: center; justify-content: center;
-    font-size: 1.5rem;
-    margin-bottom: 1.25rem;
-  }
-  .feature-card h3 { font-size: 1.1rem; margin-bottom: 0.75rem; }
-  .feature-card p { font-size: 0.9rem; color: var(--muted); }
-
-  footer {
-    border-top: 1px solid var(--border);
-    padding: 3rem 2rem 2rem;
-    text-align: center;
-    color: var(--muted);
-    font-size: 0.9rem;
-  }
-
-  @media (max-width: 640px) {
-    header { padding: 1rem; }
-    .hero { padding: 4rem 1rem 2rem; }
-    .download { padding: 2rem 1rem; }
-    .nav-links { display: none; }
-  }
-</style>
+    @media (max-width: 760px) {
+      .wrap { width: min(100% - 34px, 600px); }
+      .nav { min-height: 66px; }
+      .nav-links { gap: 14px; }
+      .nav-links li:not(:last-child) { display: none; }
+      .hero { padding: 50px 0 45px; }
+      .hero-grid { grid-template-columns: 1fr; gap: 34px; }
+      h1 { max-width: 530px; font-size: clamp(46px, 11vw, 64px); }
+      .demo { min-height: 360px; }
+      section.content { padding: 57px 0; }
+      .feature-grid { grid-template-columns: 1fr 1fr; }
+      .privacy { grid-template-columns: 1fr; gap: 18px; }
+      .try-grid { grid-template-columns: 1fr; }
+      .try-grid .button { justify-self: start; }
+    }
+    @media (max-width: 480px) {
+      .feature-grid { grid-template-columns: 1fr; }
+      .feature { min-height: 0; }
+      .strip-inner { padding-block: 14px; justify-content: flex-start; }
+      .demo { min-height: 330px; padding: 15px; }
+      .chat-card { padding: 14px; }
+      .privacy, .try { padding: 21px; }
+      .footer-inner { align-items: flex-start; flex-direction: column; }
+    }
+    @media (prefers-reduced-motion: reduce) {
+      html { scroll-behavior: auto; }
+      *, *::before, *::after { animation-duration: .01ms !important; animation-iteration-count: 1 !important; transition-duration: .01ms !important; }
+    }
+  </style>
 </head>
 <body>
+  <header class="topbar">
+    <nav class="nav wrap" aria-label="Main navigation">
+      <a class="brand" href="#top" aria-label="Chippy home">
+        <img src="./chippy_cookie.svg" alt="">
+        <span class="brand-name">Chippy</span>
+      </a>
+      <ul class="nav-links">
+        <li><a href="#about">About</a></li>
+        <li><a href="#privacy">Privacy</a></li>
+        <li><a href="#try">Get the project</a></li>
+        <li><a class="nav-cta" href="https://github.com/App-Engineers/Chippy" target="_blank" rel="noreferrer">GitHub <span aria-hidden="true">↗</span></a></li>
+      </ul>
+    </nav>
+  </header>
 
-<div class="orb orb-1"></div>
-<div class="orb orb-2"></div>
-
-<header>
-  <div class="header-inner">
-    <div class="logo">Chippy</div>
-    <ul class="nav-links">
-      <li><a href="#download">Download</a></li>
-      <li><a href="#install">Install</a></li>
-      <li><a href="#features">Features</a></li>
-      <li><a href="#security">Security</a></li>
-      <li><a href="https://github.com/App-Engineers/Chippy" target="_blank">GitHub</a></li>
-    </ul>
-  </div>
-</header>
-
-<section class="hero">
-  <div class="hero-eyebrow">Open Source · MIT License</div>
-  <h1>Remote control for AI agents.</h1>
-  <p>View your screen, chat, and control your mouse and keyboard from an AI agent — with strict capability levels so you stay in control. Local-only by default.</p>
-  <div class="hero-actions">
-    <a href="#download" class="btn btn-primary"><span class="btn-icon">⬇</span> Download for Windows</a>
-    <a href="#install" class="btn btn-secondary">View Install Guide</a>
-  </div>
-</section>
-
-<section id="download">
-  <div class="download">
-    <h2>Download Chippy</h2>
-    <p>Prebuilt Windows binaries. No Rust installation required.</p>
-    <div class="download-grid">
-      <div class="download-item">
-        <div class="download-icon">🖥️</div>
-        <div class="download-info">
-          <h3>Chippy Server</h3>
-          <p>Runs on your PC — captures screen & injects input</p>
+  <main id="top">
+    <section class="hero">
+      <div class="hero-grid wrap">
+        <div>
+          <span class="kicker">A local-first desktop companion</span>
+          <h1>A little helper, on your desktop.</h1>
+          <p class="hero-copy">Meet Chippy: a small floating cookie with a chat of its own. Choose a supported assistant, keep its controls understandable, and decide when to share your screen.</p>
+          <div class="actions">
+            <a class="button" href="https://github.com/App-Engineers/Chippy" target="_blank" rel="noreferrer">Explore the project <span aria-hidden="true">↗</span></a>
+            <a class="button secondary" href="#about">See what Chippy does</a>
+          </div>
+          <p class="build-note">Early Windows build · Open source under the MIT License</p>
         </div>
-        <button class="download-btn" onclick="location.href='./downloads/chippy-server.exe'">Download</button>
-      </div>
-      <div class="download-item">
-        <div class="download-icon">🖼️</div>
-        <div class="download-info">
-          <h3>Chippy UI</h3>
-          <p>Desktop window to connect and control</p>
+
+        <div class="demo" aria-label="Illustration of Chippy's floating chat">
+          <img class="demo-cookie" src="./chippy_cookie.svg" alt="Chippy the chocolate-chip cookie">
+          <div class="chat-card">
+            <div class="chat-top"><strong>Chippy</strong><span>is here</span><span class="status">● ready</span></div>
+            <div class="bubble">Hey! What are we working on?</div>
+            <div class="bubble user">Can you help me plan a small project?</div>
+            <div class="composer"><span class="composer-mark" aria-hidden="true">＋</span><span>Message Chippy…</span><span class="send" aria-hidden="true">↑</span></div>
+          </div>
+          <span class="demo-foot">A look at the Chippy companion</span>
         </div>
-        <button class="download-btn" onclick="location.href='./downloads/chippy-ui.exe'">Download</button>
       </div>
-    </div>
-    <p style="margin-top: 1.5rem; font-size: 0.9rem; color: var(--muted);">
-      Both files in one release &middot; Windows 10/11 &middot; <a href="#install">Install guide →</a>
-    </p>
-  </div>
-</section>
+    </section>
 
-<section id="install">
-  <div class="container">
-    <h2>Install &amp; Run</h2>
-    <p class="section-intro">Get Chippy running in under two minutes.</p>
-    <div class="steps">
-      <div class="step">
-        <div class="step-number">1</div>
-        <h3>Download</h3>
-        <p>Get <code>chippy-server.exe</code> and <code>chippy-ui.exe</code> from the latest release.</p>
-      </div>
-      <div class="step">
-        <div class="step-number">2</div>
-        <h3>Start Server</h3>
-        <p>Run <code>chippy-server.exe</code>. It prints an auth token — copy it.</p>
-      </div>
-      <div class="step">
-        <div class="step-number">3</div>
-        <h3>Open UI</h3>
-        <p>Run <code>chippy-ui.exe</code>, enter <code>ws://127.0.0.1:8765</code> and your token.</p>
-      </div>
-      <div class="step">
-        <div class="step-number">4</div>
-        <h3>Connect</h3>
-        <p>Click Connect, pick a capability level, and you're live.</p>
+    <div class="strip" aria-label="Project details">
+      <div class="strip-inner wrap">
+        <span class="strip-item"><i class="dot" aria-hidden="true"></i><b>Runs on your computer</b></span>
+        <span class="strip-item">Windows desktop app</span>
+        <span class="strip-item">Open source · MIT</span>
+        <span class="strip-item">Screen sharing starts off</span>
       </div>
     </div>
 
-    <div class="code-wrap">
-      <pre><code># Or one-click install (Windows)
-install.bat
+    <section class="content" id="about">
+      <div class="wrap">
+        <div class="section-heading">
+          <span class="kicker">Small, focused, customizable</span>
+          <h2>A companion that stays out of the way.</h2>
+          <p>Chippy puts a floating character and its chat in one place. Hover or focus the cookie to reveal the chat; click to keep it open, or drag it to a comfortable spot. Settings let you choose the cookie color and animation.</p>
+        </div>
+        <div class="feature-grid">
+          <article class="feature"><span class="feature-mark" aria-hidden="true">⌕</span><h3>Pick your assistant</h3><p>Choose OpenCode, Claude Code, Codex, or an OpenAI-compatible API. CLI tools and provider accounts are set up separately.</p></article>
+          <article class="feature"><span class="feature-mark" aria-hidden="true">◉</span><h3>Chat from either window</h3><p>The floating cookie and main app share a conversation, so you can keep the chat nearby or open the full view.</p></article>
+          <article class="feature"><span class="feature-mark" aria-hidden="true">◷</span><h3>Make Chippy yours</h3><p>Try cookie, cocoa, berry, or pistachio colors. Adjust the small blinks and wiggle, or reduce motion.</p></article>
+        </div>
+      </div>
+    </section>
 
-# Or build from source
-git clone https://github.com/App-Engineers/Chippy.git
-cd Chippy
-cargo build --release --workspace
-cargo run --release --bin chippy-server</code></pre>
+    <section class="content" id="privacy" style="padding-top:0">
+      <div class="privacy wrap">
+        <div>
+          <span class="kicker">Clear by default</span>
+          <h2>Your screen stays yours.</h2>
+          <p>The Chippy service binds to your own computer by default. Screen sharing is off until you enable it. Chippy’s controls are being built in steps, and the current release does not yet provide full remote control.</p>
+        </div>
+        <ul class="privacy-list">
+          <li><span class="tick">✓</span><span><b>Screen share is opt-in.</b> Turn it on only when you want the local service to capture your display.</span></li>
+          <li><span class="tick">✓</span><span><b>Choose a capability level.</b> Strict, Default, Full, and Custom are available in settings; some actions are still under development.</span></li>
+          <li><span class="tick">✓</span><span><b>Know where chat goes.</b> A selected cloud API provider receives its requests. Local CLI providers use their own installation and account settings.</span></li>
+          <li><span class="tick">✓</span><span><b>Voice is local on Windows.</b> Speech input and read-aloud use Windows speech components; recognition availability depends on installed language support.</span></li>
+        </ul>
+      </div>
+    </section>
+
+    <section class="content" id="try" style="padding-top:0">
+      <div class="try wrap">
+        <div class="try-grid">
+          <div>
+            <span class="kicker">Follow along</span>
+            <h2>Chippy is still in the oven.</h2>
+            <p>The Windows installer is being worked on. For now, visit the source repository for the code and the latest project updates. The current build requires Rust to compile; assistant CLI tools or an API provider are configured separately.</p>
+            <p class="requirements">Current limitations: built-in chat does not attach screen images to provider requests. Mouse-click, keyboard, and filesystem operations are not implemented yet.</p>
+          </div>
+          <a class="button" href="https://github.com/App-Engineers/Chippy" target="_blank" rel="noreferrer">Visit Chippy on GitHub <span aria-hidden="true">↗</span></a>
+        </div>
+      </div>
+    </section>
+  </main>
+
+  <footer class="footer">
+    <div class="wrap">
+      <div class="footer-inner">
+        <div class="footer-brand"><img src="./chippy_cookie.svg" alt=""><span>Chippy</span></div>
+        <div class="footer-links">
+          <a href="https://github.com/App-Engineers/Chippy" target="_blank" rel="noreferrer">Source</a>
+          <a href="https://github.com/App-Engineers/Chippy/releases" target="_blank" rel="noreferrer">Releases</a>
+          <a href="https://github.com/App-Engineers/Chippy/blob/main/SECURITY.md" target="_blank" rel="noreferrer">Security</a>
+          <a href="https://github.com/App-Engineers/Chippy/blob/main/LICENSE" target="_blank" rel="noreferrer">MIT License</a>
+        </div>
+      </div>
+      <p class="smallprint">A little cookie, a lot of help. Chippy is an independent open-source project.</p>
     </div>
-  </div>
-</section>
-
-<section id="features">
-  <div class="container">
-    <h2>Capability Levels</h2>
-    <p class="section-intro">Granular control over what the agent can do. Start at Strict.</p>
-    <table class="cap-table">
-      <thead>
-        <tr>
-          <th style="width: 25%;">Level</th>
-          <th style="width: 20%;">View Screen</th>
-          <th style="width: 15%;">Chat</th>
-          <th style="width: 20%;">Mouse / Keyboard</th>
-          <th style="width: 20%;">File System</th>
-        </tr>
-      </thead>
-      <tbody>
-        <tr>
-          <td><strong>Strict</strong></td>
-          <td class="badge-yes">✅ Yes</td>
-          <td class="badge-no">❌ No</td>
-          <td class="badge-no">❌ No</td>
-          <td class="badge-no">❌ No</td>
-        </tr>
-        <tr>
-          <td><strong>Default</strong></td>
-          <td class="badge-yes">✅ Yes</td>
-          <td class="badge-yes">✅ Yes</td>
-          <td class="badge-limited">Limited</td>
-          <td class="badge-no">❌ No</td>
-        </tr>
-        <tr>
-          <td><strong>Full</strong></td>
-          <td class="badge-yes">✅ Yes</td>
-          <td class="badge-yes">✅ Yes</td>
-          <td class="badge-yes">✅ Yes</td>
-          <td class="badge-yes">✅ Yes</td>
-        </tr>
-        <tr>
-          <td><strong>Custom</strong></td>
-          <td colspan="4">User-defined permission bitmask</td>
-        </tr>
-      </tbody>
-    </table>
-
-    <h2 style="margin-top: 3rem;">Features</h2>
-    <div class="grid">
-      <div class="feature-card">
-        <div class="feature-icon">🖥️</div>
-        <h3>Local Only</h3>
-        <p>Binds to 127.0.0.1 by default — never exposed to the internet unless you change it.</p>
-      </div>
-      <div class="feature-card">
-        <div class="feature-icon">🔐</div>
-        <h3>Token Auth</h3>
-        <p>Auto-generated secure token printed on startup. Treat it like a password.</p>
-      </div>
-      <div class="feature-card">
-        <div class="feature-icon">👁️</div>
-        <h3>Dual Cursors</h3>
-        <p>Your cursor and the AI's cursor appear separately — you both use cursors at once.</p>
-      </div>
-      <div class="feature-card">
-        <div class="feature-icon">💬</div>
-        <h3>Chat</h3>
-        <p>Bidirectional messaging between you and the connected agent.</p>
-      </div>
-      <div class="feature-card">
-        <div class="feature-icon">🛡️</div>
-        <h3>Capability Levels</h3>
-        <p>Strict / Default / Full / Custom — you decide what the agent can touch.</p>
-      </div>
-      <div class="feature-card">
-        <div class="feature-icon">🦀</div>
-        <h3>Rust</h3>
-        <p>Fast, memory-safe, Windows-native with Win32 screen capture and input injection.</p>
-      </div>
-    </div>
-  </div>
-</section>
-
-<section id="security">
-  <div class="container">
-    <h2>Security</h2>
-    <p class="section-intro">This app controls your PC. Treat it with care.</p>
-    <div class="grid">
-      <div class="feature-card">
-        <div class="feature-icon">⚠️</div>
-        <h3>Token = Password</h3>
-        <p>Anyone with your token can control your PC at the granted capability level.</p>
-      </div>
-      <div class="feature-card">
-        <div class="feature-icon">🔒</div>
-        <h3>Start at Strict</h3>
-        <p>Begin with view-only. Raise to Default/Full only when you trust the connection.</p>
-      </div>
-      <div class="feature-card">
-        <div class="feature-icon">📡</div>
-        <h3>Localhost</h3>
-        <p>Don't bind to 0.0.0.0 unless you're on a trusted network.</p>
-      </div>
-    </div>
-    <p style="margin-top: 2rem;">Found a vulnerability? Report it privately — see <a href="https://github.com/App-Engineers/Chippy/blob/main/SECURITY.md" target="_blank">SECURITY.md</a>.</p>
-  </div>
-</section>
-
-<footer>
-  <p>Chippy &middot; Open source under the MIT License &middot;
-  <a href="https://github.com/App-Engineers/Chippy" target="_blank">GitHub</a> &middot;
-  <a href="https://github.com/App-Engineers/Chippy/releases" target="_blank">Releases</a> &middot;
-  Built by App Engineers</p>
-</footer>
-
+  </footer>
 </body>
 </html>
