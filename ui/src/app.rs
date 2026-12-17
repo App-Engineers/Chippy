@@ -930,7 +930,7 @@ impl ChippyApp {
         }
     }
 
-    fn floating_view(&self, id: window::Id) -> Element<Message> {
+    fn floating_view(&self, _id: window::Id) -> Element<Message> {
         let expanded = self.floating_hovered || self.settings.floating_pinned;
         let cookie_svg = make_cookie_svg(
             &self.settings.cookie_color,

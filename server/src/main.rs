@@ -82,7 +82,7 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
     println!("  bind: {}", bind_addr);
     // Never print the token value itself.
 
-    let mut server = ChippyServer::new(&bind_addr, token)?;
+    let server = ChippyServer::new(&bind_addr, token)?;
 
     // Ctrl+C handler: set a flag so the server loop can exit gracefully.
     let shutting_down = Arc::new(AtomicBool::new(false));
@@ -94,7 +94,7 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
 
     // Run the server. The WebSocket accept loop checks the shutdown flag
     // and exits when Ctrl+C is pressed.
-    let result = server.run_with_shutdown(shutting_down);
+    let result = server.run_with_shutdown(shutting_down.clone());
 
     if shutting_down.load(Ordering::SeqCst) {
         println!("Chippy Server shutting down.");

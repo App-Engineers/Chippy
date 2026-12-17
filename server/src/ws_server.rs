@@ -3,8 +3,7 @@
 //! chat messages, conversation history, and settings between the main app
 //! and the floating cookie widget.
 
-use chippy_protocol::messages::{ChatMessage, ClientMessage, ServerMessage, Settings};
-use chippy_protocol::CapabilityLevel;
+use chippy_protocol::messages::{ChatMessage, ClientMessage, ServerMessage};
 use futures::sink::SinkExt;
 use futures::stream::StreamExt;
 use std::sync::atomic::{AtomicBool, Ordering};
@@ -91,6 +90,7 @@ impl WsServer {
         {
             let clients = clients.clone();
             let capture = capture.clone();
+            let shutdown = shutdown.clone();
             tokio::spawn(async move {
                 let mut interval =
                     tokio::time::interval(tokio::time::Duration::from_millis(100));
@@ -125,23 +125,29 @@ impl WsServer {
             let clients = clients.clone();
             let mut chat_rx = chat.subscribe();
             let conversation = conversation.clone();
+            let shutdown = shutdown.clone();
             tokio::spawn(async move {
-                while let Ok(msg) = chat_rx.recv().await {
-                    let server_msg = ServerMessage::Chat {
-                        from: "system".into(),
-                        message: msg.clone(),
-                    };
-                    let _ = conversation.add_message(ChatMessage {
-                        id: uuid::Uuid::new_v4().to_string(),
-                        role: "system".to_string(),
-                        content: msg,
-                        timestamp: now_ms(),
-                    });
-                    let guard = clients.try_read();
-                    if let Ok(clients_vec) = guard {
-                        for tx in clients_vec.iter() {
-                            let _ = tx.send(server_msg.clone());
+                while !shutdown.load(Ordering::Relaxed) {
+                    match chat_rx.recv().await {
+                        Ok(msg) => {
+                            let server_msg = ServerMessage::Chat {
+                                from: "system".into(),
+                                message: msg.clone(),
+                            };
+                            let _ = conversation.add_message(ChatMessage {
+                                id: uuid::Uuid::new_v4().to_string(),
+                                role: "system".to_string(),
+                                content: msg,
+                                timestamp: now_ms(),
+                            });
+                            let guard = clients.try_read();
+                            if let Ok(clients_vec) = guard {
+                                for tx in clients_vec.iter() {
+                                    let _ = tx.send(server_msg.clone());
+                                }
+                            }
                         }
+                        Err(_) => break,
                     }
                 }
             });
@@ -165,7 +171,7 @@ impl WsServer {
                     let (tx, mut rx) = mpsc::unbounded_channel::<ServerMessage>();
 
                     {
-                        let mut guard = clients.try_write();
+                        let guard = clients.try_write();
                         if let Ok(mut clients_vec) = guard {
                             clients_vec.push(tx.clone());
                         }
@@ -182,6 +188,7 @@ impl WsServer {
 
                         let (mut ws_sender, mut ws_receiver) = ws.split();
 
+                        // Auth handshake
                         let authenticated = match ws_receiver.next().await {
                             Some(Ok(Message::Text(text))) => {
                                 let parsed: Result<ClientMessage, _> =
@@ -216,6 +223,7 @@ impl WsServer {
                             return;
                         }
 
+                        // Send initial state on connect
                         let settings_msg = ServerMessage::Settings {
                             settings: settings.settings(),
                         };
@@ -340,7 +348,7 @@ impl WsServer {
                                             let guard = clients.try_read();
                                             if let Ok(clients_vec) = guard {
                                                 for c_tx in clients_vec.iter() {
-                                                    let _ = c_tx.send(resp.clone());
+                                                    let _ = c_tx.send(resp_clone.clone());
                                                 }
                                             }
                                         }
@@ -364,12 +372,7 @@ impl WsServer {
                                         let guard = clients.try_read();
                                         if let Ok(clients_vec) = guard {
                                             for c_tx in clients_vec.iter() {
-                                                let _ = c_tx.send(
-                                                    ServerMessage::Settings {
-                                                        settings:
-                                                            resp_clone.settings.clone(),
-                                                    },
-                                                );
+                                                let _ = c_tx.send(resp_clone.clone());
                                             }
                                         }
                                     }
@@ -390,6 +393,7 @@ impl WsServer {
                                         );
                                     }
                                     Ok(ClientMessage::Auth { .. }) => {} // already authed
+                                    Ok(ClientMessage::AssistantChat { .. }) => {} // handled elsewhere
                                     Err(e) => {
                                         let _ = tx.send(ServerMessage::Error {
                                             message: format!("parse error: {e}"),
