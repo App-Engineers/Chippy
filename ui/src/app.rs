@@ -1,9 +1,6 @@
-//! Minimal Chippy UI - local-first remote control client.
-//! Connects to the Chriggy WebSocket server.
-//! Minimal implementation - just chat and capability settings.
-//!
-//! Connects to the Chippy WebSocket server and shares conversation state
-//! with the floating cookie widget.
+//! Chippy UI - MCP-style remote control client.
+//! A clean desktop app for connecting to the Chippy server,
+//! viewing screen, chatting, and controlling capabilities.
 
 use chippy_protocol::messages::{
     ChatMessage, ClientMessage, ProviderConfig, ServerMessage, Settings,
@@ -11,13 +8,15 @@ use chippy_protocol::messages::{
 use chippy_protocol::CapabilityLevel;
 use iced::{
     Alignment, Application, Command, Element, Length, Subscription, Theme,
-    widget::{button, column, container, row, scrollable, text, text_input},
+    widget::{
+        button, column, container, image, radio, row, scrollable, svg, text, text_input, toggler,
+    },
 };
 use serde_json::json;
 use std::path::PathBuf;
 use tokio::sync::mpsc;
 
-// Import futures StreamExt for WebSocketStream::split() and SinkExt for send()
+// Import futures traits for WebSocketStream::split() and send()
 use iced::futures::{SinkExt, StreamExt};
 
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -50,6 +49,10 @@ pub enum Message {
     ChatSend,
     ProviderSelected(ProviderConfig),
     ModelChanged(String),
+    ApiKeyChanged(String),
+    ApiBaseUrlChanged(String),
+    ProviderReply(Result<String, String>),
+    SaveSettings,
     CapabilityChanged(CapabilityLevel),
     PermissionChanged(String, bool),
     FloatingToggled(bool),
@@ -65,6 +68,23 @@ pub enum Message {
     WidgetPinnedChanged(bool),
     WidgetVisibleChanged(bool),
     NoOp,
+    Navigate(View),
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+enum View {
+    Screen,
+    Chat,
+    Settings,
+    Capability,
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+enum ProviderChoice {
+    OpenCode,
+    ClaudeCode,
+    Codex,
+    ApiKey,
 }
 
 pub struct ChippyApp {
@@ -74,8 +94,13 @@ pub struct ChippyApp {
     settings: Settings,
     messages: Vec<ChatMessage>,
     chat_input: String,
+    screen_data: Option<iced::widget::image::Handle>,
+    screen_width: u32,
+    screen_height: u32,
+    current_view: View,
     server_url: String,
     server_token: String,
+    api_key_draft: String,
 }
 
 impl Default for ChippyApp {
@@ -87,13 +112,17 @@ impl Default for ChippyApp {
             settings: Settings::default(),
             messages: Vec::new(),
             chat_input: String::new(),
+            screen_data: None,
+            screen_width: 0,
+            screen_height: 0,
+            current_view: View::Screen,
             server_url: "ws://127.0.0.1:8765".to_string(),
             server_token: read_server_token(),
+            api_key_draft: String::new(),
         }
     }
 }
 
-/// Read the auto-generated server token from %LOCALAPPDATA%\Chippy\chippy_token.json.
 fn read_server_token() -> String {
     use std::env;
     use std::fs;
@@ -119,10 +148,7 @@ impl Application for ChippyApp {
     type Flags = ();
 
     fn new(_flags: ()) -> (Self, Command<Message>) {
-        (
-            Self::default(),
-            Command::none(),
-        )
+        (Self::default(), Command::none())
     }
 
     fn title(&self) -> String {
@@ -132,8 +158,6 @@ impl Application for ChippyApp {
     fn update(&mut self, message: Message) -> Command<Message> {
         match message {
             Message::Tick => {
-                // Drain the receiver into an owned Vec first, so we don't hold
-                // a mutable borrow of self while calling handle_server_message.
                 let texts: Vec<String> = if let Some(rx) = &mut self.ws_rx {
                     let mut v = Vec::new();
                     while let Ok(text) = rx.try_recv() {
@@ -151,14 +175,27 @@ impl Application for ChippyApp {
                 Command::none()
             }
             Message::Connect => {
+                if self.connection == ConnectionState::Connected
+                    || self.connection == ConnectionState::Connecting
+                {
+                    return Command::none();
+                }
+                if self.server_token.is_empty() {
+                    self.connection = ConnectionState::Error("Local server token not found");
+                    self.push_system_message("The local server token is missing. Restart Chippy so the bundled server can create it.");
+                    return Command::none();
+                }
+                self.connection = ConnectionState::Connecting;
                 let (app_out_tx, app_out_rx) = mpsc::unbounded_channel::<String>();
                 let (app_in_tx, app_in_rx) = mpsc::unbounded_channel::<String>();
 
                 self.ws_tx = Some(app_out_tx);
                 self.ws_rx = Some(app_in_rx);
+                let token = self.server_token.clone();
+                let url = self.server_url.clone();
 
                 Command::perform(
-                    async move { run_websocket(app_out_rx, app_in_tx).await },
+                    async move { run_websocket(app_out_rx, app_in_tx, url, token).await },
                     Message::ConnectionStateChanged,
                 )
             }
@@ -170,20 +207,10 @@ impl Application for ChippyApp {
             }
             Message::ConnectionStateChanged(state) => {
                 self.connection = state;
-                match self.connection {
-                    ConnectionState::Connected => {
-                        if let Some(tx) = &self.ws_tx {
-                            let _ = tx.send(
-                                serde_json::to_string(&ClientMessage::GetHistory).unwrap(),
-                            );
-                            let _ = tx.send(
-                                serde_json::to_string(&ClientMessage::GetSettings).unwrap(),
-                            );
-                        }
-                        Command::none()
-                    }
-                    _ => Command::none(),
+                if let ConnectionState::Error(error) = self.connection {
+                    self.push_system_message(error);
                 }
+                Command::none()
             }
             Message::WsMessage(text) => {
                 if let Ok(msg) = serde_json::from_str::<ServerMessage>(&text) {
@@ -199,24 +226,32 @@ impl Application for ChippyApp {
                 if self.chat_input.trim().is_empty() {
                     return Command::none();
                 }
+                if self.connection != ConnectionState::Connected {
+                    self.push_system_message("Connect to the local Chippy server before sending a message.");
+                    return Command::none();
+                }
+                if !self.chat_allowed() {
+                    self.push_system_message("Chat is disabled by the current capability level.");
+                    return Command::none();
+                }
                 let text = self.chat_input.clone();
                 self.chat_input.clear();
-                let id = format!("client-{}", now_ms());
-                let optimistic = ChatMessage {
-                    id: id.clone(),
-                    role: "user".to_string(),
-                    content: text.clone(),
-                    timestamp: now_ms(),
-                };
-                self.messages.push(optimistic);
                 if let Some(tx) = &self.ws_tx {
-                    let payload = json!({
-                        "type": "Chat",
-                        "payload": { "message": text }
-                    });
-                    let _ = tx.send(payload.to_string());
+                    let _ = tx.send(serde_json::to_string(&ClientMessage::Chat {
+                        message: text.clone(),
+                    }).unwrap_or_default());
                 }
-                Command::none()
+                let prompt = build_agent_prompt(&self.messages, &text);
+                Command::perform(
+                    run_provider(
+                        self.settings.provider.clone(),
+                        self.settings.model.clone(),
+                        self.settings.provider_base_url.clone(),
+                        self.api_key_draft.clone(),
+                        prompt,
+                    ),
+                    Message::ProviderReply,
+                )
             }
             Message::ProviderSelected(provider) => {
                 self.settings.provider = provider;
@@ -228,7 +263,42 @@ impl Application for ChippyApp {
                 } else {
                     Some(model)
                 };
-                self.send_settings_update()
+                Command::none()
+            }
+            Message::ApiKeyChanged(key) => {
+                self.api_key_draft = key;
+                Command::none()
+            }
+            Message::ApiBaseUrlChanged(url) => {
+                self.settings.provider_base_url = url;
+                Command::none()
+            }
+            Message::SaveSettings => self.send_settings_update(),
+            Message::ProviderReply(result) => match result {
+                Ok(content) => {
+                    let id = format!("assistant-{}", now_ms());
+                    let timestamp = now_ms();
+                    let assistant = ChatMessage {
+                        id: id.clone(),
+                        role: "assistant".into(),
+                        content: content.clone(),
+                        timestamp,
+                    };
+                    self.messages.push(assistant);
+                    if let Some(tx) = &self.ws_tx {
+                        let reply = ClientMessage::AssistantChat {
+                            message: content,
+                            id,
+                            timestamp,
+                        };
+                        let _ = tx.send(serde_json::to_string(&reply).unwrap_or_default());
+                    }
+                    Command::none()
+                }
+                Err(error) => {
+                    self.push_system_message(&format!("Assistant error: {error}"));
+                    Command::none()
+                }
             }
             Message::CapabilityChanged(level) => {
                 self.settings.capability = level;
@@ -291,107 +361,347 @@ impl Application for ChippyApp {
                 self.send_settings_update()
             }
             Message::NoOp => Command::none(),
+            Message::Navigate(view) => {
+                self.current_view = view;
+                Command::none()
+            }
         }
     }
 
     fn subscription(&self) -> Subscription<Message> {
-        Subscription::none()
+        iced::time::every(std::time::Duration::from_millis(100)).map(|_| Message::Tick)
     }
 
     fn view(&self) -> Element<Message> {
-        let header = column![
-            text("Chippy").size(32).width(Length::Fill),
-            row![
-                text(format!("Status: {}", self.connection.as_str())).size(12),
-                button(match self.connection {
-                    ConnectionState::Connected => "Disconnect",
-                    _ => "Connect",
-                })
-                .on_press(match self.connection {
-                    ConnectionState::Connected => Message::Disconnect,
-                    _ => Message::Connect,
-                })
-            ]
-            .spacing(10)
-            .align_items(Alignment::Center),
-        ]
-        .spacing(10);
+        let header = header_view(&self.connection);
+        let nav = nav_view(self.current_view);
+        let content = match self.current_view {
+            View::Screen => screen_view(self),
+            View::Chat => chat_view(self),
+            View::Settings => settings_view(self),
+            View::Capability => capability_view(self),
+        };
 
-        let messages_col = column(
-            self.messages
-                .iter()
-                .map(|m| text(format!("{}: {}", m.role, m.content)).size(14).into())
-                .collect::<Vec<_>>(),
+        let body = row![
+            container(nav).width(Length::Fixed(200.0)),
+            column![content]
+                .width(Length::Fill)
+                .height(Length::Fill)
+                .padding(24),
+        ]
+        .width(Length::Fill)
+        .height(Length::Fill);
+
+        container(
+            column![header, body]
+                .width(Length::Fill)
+                .height(Length::Fill),
         )
-        .spacing(8);
-
-        let messages_scroll = scrollable(messages_col)
-            .width(Length::Fill)
-            .height(Length::Fill);
-
-        let composer = row![
-            text_input("Message Chippy…", &self.chat_input)
-                .on_input(Message::ChatInputChanged)
-                .on_submit(Message::ChatSend)
-                .padding(10),
-            button("Send").on_press(Message::ChatSend).padding(10),
-        ]
-        .spacing(10);
-
-        let settings_panel = column![
-            text("Settings").size(18),
-            row![
-                text("Provider:").width(Length::Fixed(60.0)),
-                text(format!("{:?}", self.settings.provider)).size(12),
-            ]
-            .spacing(10),
-            row![
-                text("Model:").width(Length::Fixed(60.0)),
-                text(self.settings.model.as_deref().unwrap_or("-")).size(12),
-            ]
-            .spacing(10),
-            row![
-                text("Capability:").width(Length::Fixed(60.0)),
-                text(format!("{:?}", self.settings.capability)).size(12),
-            ]
-            .spacing(10),
-        ]
-        .spacing(8)
-        .padding(16)
-        .width(Length::Fill);
-
-        let content = column![
-            header,
-            messages_scroll,
-            composer,
-            settings_panel,
-        ]
-        .spacing(16)
-        .padding(24)
         .width(Length::Fill)
         .height(Length::Fill)
-        .align_items(Alignment::Start);
-
-        container(content)
-            .width(Length::Fill)
-            .height(Length::Fill)
-            .center_x()
-            .into()
+        .into()
     }
 
     fn theme(&self) -> Theme {
         Theme::custom(
             "chippy".to_string(),
             iced::theme::Palette {
-                background: iced::Color::from_rgb8(0x05, 0x06, 0x08),
-                text: iced::Color::from_rgb8(0xf3, 0xf4, 0xf6),
-                primary: iced::Color::from_rgb8(0x7c, 0x5c, 0xff),
-                success: iced::Color::from_rgb8(0x22, 0xc5, 0x5e),
-                danger: iced::Color::from_rgb8(0xef, 0x44, 0x44),
+                background: iced::Color::from_rgb8(0xf4, 0xec, 0xdd),
+                text: iced::Color::from_rgb8(0x49, 0x33, 0x29),
+                primary: iced::Color::from_rgb8(0xb9, 0x68, 0x51),
+                success: iced::Color::from_rgb8(0x71, 0x8d, 0x69),
+                danger: iced::Color::from_rgb8(0xa7, 0x48, 0x3d),
             },
         )
     }
 }
+
+// ---------- View builders ----------
+
+fn header_view(connection: &ConnectionState) -> Element<Message> {
+    let status = text(connection.as_str()).size(13);
+    let logo = svg(svg::Handle::from_memory(
+        include_bytes!("../../assets/icon/chippy_cookie.svg").to_vec(),
+    ))
+    .width(Length::Fixed(36.0))
+    .height(Length::Fixed(36.0));
+
+    let connect_btn = match connection {
+        ConnectionState::Connected => button("Disconnect")
+            .on_press(Message::Disconnect)
+            .padding([6, 12]),
+        _ => button("Connect")
+            .on_press(Message::Connect)
+            .padding([6, 12]),
+    };
+
+    row![
+        logo,
+        text("Chippy").size(24),
+        container("").width(Length::Fill),
+        status,
+        connect_btn,
+    ]
+    .spacing(16)
+    .align_items(Alignment::Center)
+    .padding([16, 24])
+    .width(Length::Fill)
+    .into()
+}
+
+fn nav_view(current: View) -> Element<'static, Message> {
+    let nav_item = |label: &str, view: View, active: bool| {
+        let btn = button(text(label).size(14))
+            .padding([10, 16])
+            .width(Length::Fill)
+            .on_press(Message::Navigate(view));
+
+        if active {
+            btn.style(iced::theme::Button::Primary)
+        } else {
+            btn.style(iced::theme::Button::Secondary)
+        }
+    };
+
+    column![
+        text("CHIPPY").size(11),
+        nav_item("Screen", View::Screen, current == View::Screen),
+        nav_item("Chat", View::Chat, current == View::Chat),
+        nav_item("Settings", View::Settings, current == View::Settings),
+        nav_item("Capability", View::Capability, current == View::Capability),
+    ]
+    .spacing(2)
+    .padding(16)
+    .width(Length::Fill)
+    .height(Length::Fill)
+    .into()
+}
+
+fn screen_view(app: &ChippyApp) -> Element<Message> {
+    let screen_area: Element<'_, Message> = if let Some(frame) = &app.screen_data {
+        container(
+            image(frame.clone())
+                .content_fit(iced::ContentFit::Contain)
+                .width(Length::Fill)
+                .height(Length::Fill),
+        )
+        .width(Length::Fill)
+        .height(Length::Fill)
+        .padding(8)
+        .into()
+    } else {
+        container(
+            column![
+                text("Screen sharing is off").size(20),
+                text("Connect, then enable View screen in Capability settings.").size(14),
+                button(if app.connection == ConnectionState::Connected { "Open Capability settings" } else { "Connect" })
+                    .on_press(if app.connection == ConnectionState::Connected { Message::Navigate(View::Capability) } else { Message::Connect })
+                    .padding([8, 16]),
+            ]
+            .spacing(12)
+            .align_items(Alignment::Center),
+        )
+        .width(Length::Fill)
+        .height(Length::Fill)
+        .center_x()
+        .center_y()
+        .into()
+    };
+
+    column![
+        text("Screen").size(24),
+        container(screen_area).width(Length::Fill).height(Length::Fill),
+    ]
+    .spacing(16)
+    .width(Length::Fill)
+    .height(Length::Fill)
+    .into()
+}
+
+fn chat_view(app: &ChippyApp) -> Element<Message> {
+    let messages_col = column(
+        app.messages
+            .iter()
+            .map(|m| text(format!("{}: {}", m.role, m.content)).size(14).into())
+            .collect::<Vec<_>>(),
+    )
+    .spacing(8);
+
+    let messages_scroll = scrollable(messages_col)
+        .width(Length::Fill)
+        .height(Length::Fill);
+
+    let composer = row![
+        text_input("Message Chippy…", &app.chat_input)
+            .on_input(Message::ChatInputChanged)
+            .on_submit(Message::ChatSend)
+            .padding(10),
+        button("Send").on_press(Message::ChatSend).padding([10, 16]),
+    ]
+    .spacing(10);
+
+    column![
+        text("Conversation").size(24),
+        messages_scroll,
+        composer,
+    ]
+    .spacing(16)
+    .width(Length::Fill)
+    .height(Length::Fill)
+    .into()
+}
+
+fn settings_view(app: &ChippyApp) -> Element<Message> {
+    let s = &app.settings;
+    let choice = match s.provider {
+        ProviderConfig::OpenCode => ProviderChoice::OpenCode,
+        ProviderConfig::ClaudeCode => ProviderChoice::ClaudeCode,
+        ProviderConfig::Codex => ProviderChoice::Codex,
+        ProviderConfig::ApiKey { .. } => ProviderChoice::ApiKey,
+    };
+    let selected = Some(choice);
+    let provider_options = column![
+        radio("OpenCode", ProviderChoice::OpenCode, selected, provider_selected),
+        radio("Claude Code", ProviderChoice::ClaudeCode, selected, provider_selected),
+        radio("Codex", ProviderChoice::Codex, selected, provider_selected),
+        radio("OpenAI-compatible API", ProviderChoice::ApiKey, selected, provider_selected),
+    ]
+    .spacing(7);
+    let api_fields: Element<'_, Message> = if choice == ProviderChoice::ApiKey {
+        column![
+            text("API endpoint").size(12),
+            text_input("https://api.openai.com/v1", &s.provider_base_url)
+                .on_input(Message::ApiBaseUrlChanged)
+                .on_submit(Message::SaveSettings)
+                .padding(9),
+            text("API key · held in memory for this run").size(12),
+            text_input("Paste API key", &app.api_key_draft)
+                .secure(true)
+                .on_input(Message::ApiKeyChanged)
+                .padding(9),
+        ]
+        .spacing(7)
+        .into()
+    } else {
+        column![text("Uses the CLI already installed and signed in on this computer.").size(12)]
+            .into()
+    };
+    let setting = |label: &str, control: Element<'_, Message>| {
+        column![text(label).size(13), control].spacing(6)
+    };
+
+    column![
+        text("Settings").size(24),
+        column![
+            setting("Assistant", provider_options.into()),
+            setting(
+                "Model (optional)",
+                text_input("Provider/model or model name", s.model.as_deref().unwrap_or(""))
+                    .on_input(Message::ModelChanged)
+                    .on_submit(Message::SaveSettings)
+                    .padding(8),
+                    .width(Length::Fill)
+                    .into(),
+            ),
+            api_fields,
+        ]
+        .spacing(18)
+        .padding(20)
+        .width(Length::Fill),
+    ]
+    .spacing(20)
+    .width(Length::Fill)
+    .into()
+}
+
+fn provider_selected(choice: ProviderChoice) -> Message {
+    let provider = match choice {
+        ProviderChoice::OpenCode => ProviderConfig::OpenCode,
+        ProviderChoice::ClaudeCode => ProviderConfig::ClaudeCode,
+        ProviderChoice::Codex => ProviderConfig::Codex,
+        ProviderChoice::ApiKey => ProviderConfig::ApiKey { key: String::new() },
+    };
+    Message::ProviderSelected(provider)
+}
+
+fn capability_view(app: &ChippyApp) -> Element<Message> {
+    let level = app.settings.capability;
+    let perms = &app.settings.permissions;
+
+    let level_row = row![
+        button("Strict")
+            .on_press(Message::CapabilityChanged(CapabilityLevel::Strict))
+            .padding([10, 16])
+            .width(Length::Fixed(110.0))
+            .style(if level == CapabilityLevel::Strict {
+                iced::theme::Button::Primary
+            } else {
+                iced::theme::Button::Secondary
+            }),
+        button("Default")
+            .on_press(Message::CapabilityChanged(CapabilityLevel::Default))
+            .padding([10, 16])
+            .width(Length::Fixed(110.0))
+            .style(if level == CapabilityLevel::Default {
+                iced::theme::Button::Primary
+            } else {
+                iced::theme::Button::Secondary
+            }),
+        button("Full")
+            .on_press(Message::CapabilityChanged(CapabilityLevel::Full))
+            .padding([10, 16])
+            .width(Length::Fixed(110.0))
+            .style(if level == CapabilityLevel::Full {
+                iced::theme::Button::Primary
+            } else {
+                iced::theme::Button::Secondary
+            }),
+        button("Custom")
+            .on_press(Message::CapabilityChanged(CapabilityLevel::Custom))
+            .padding([10, 16])
+            .width(Length::Fixed(110.0))
+            .style(if level == CapabilityLevel::Custom {
+                iced::theme::Button::Primary
+            } else {
+                iced::theme::Button::Secondary
+            }),
+    ]
+    .spacing(10);
+
+    let perm_toggle = |label: &str, key: &'static str, enabled: bool| {
+        row![
+            text(label).size(13).width(Length::Fixed(170.0)),
+            toggler(None::<String>, enabled, move |_| {
+                Message::PermissionChanged(key.to_string(), !enabled)
+            })
+        ]
+        .spacing(12)
+        .align_items(Alignment::Center)
+    };
+
+    column![
+        text("Capability Level").size(24),
+        column![level_row]
+        .spacing(12)
+        .padding(16)
+        .width(Length::Fill),
+        column![
+            text("Custom Permissions").size(18),
+            perm_toggle("View screen", "view_screen", perms.view_screen),
+            perm_toggle("Chat", "chat", perms.chat),
+            perm_toggle("Input (mouse/keyboard)", "input", perms.input),
+            perm_toggle("File system", "filesystem", perms.filesystem),
+        ]
+        .spacing(12)
+        .padding(16)
+        .width(Length::Fill),
+    ]
+    .spacing(20)
+    .width(Length::Fill)
+    .into()
+}
+
+// ---------- Server message handling ----------
 
 impl ChippyApp {
     fn handle_server_message(&mut self, msg: ServerMessage) {
@@ -413,17 +723,11 @@ impl ChippyApp {
                 });
             }
             ServerMessage::ChatMessage {
-                id,
-                role,
-                content,
-                timestamp,
+                id, role, content, timestamp,
             } => {
                 if !self.messages.iter().any(|m| m.id == id) {
                     self.messages.push(ChatMessage {
-                        id,
-                        role,
-                        content,
-                        timestamp,
+                        id, role, content, timestamp,
                     });
                 }
             }
@@ -432,6 +736,11 @@ impl ChippyApp {
             }
             ServerMessage::Settings { settings } => {
                 self.settings = settings;
+            }
+            ServerMessage::ScreenFrame { data, width, height, .. } => {
+                self.screen_data = Some(data);
+                self.screen_width = width;
+                self.screen_height = height;
             }
             ServerMessage::CapabilityChanged { level } => {
                 self.settings.capability = level;
