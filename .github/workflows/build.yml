@@ -1,0 +1,75 @@
+name: Build Chippy
+
+on:
+  push:
+    branches: [main]
+    tags: ["v*"]
+  pull_request:
+    branches: [main]
+
+jobs:
+  build:
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Install Rust
+        uses: dtolnay/rust-toolchain@stable
+
+      - name: Cache cargo registry
+        uses: actions/cache@v4
+        with:
+          path: |
+            ~/.cargo/registry
+            ~/.cargo/git
+            target
+          key: ${{ runner.os }}-cargo-${{ hashFiles('**/Cargo.lock') }}
+          restore-keys: |
+            ${{ runner.os }}-cargo-
+
+      - name: Build (release)
+        run: cargo build --release --workspace
+
+      - name: Run tests
+        run: cargo test --workspace
+
+      - name: Clippy
+        run: cargo clippy --workspace -- -D warnings
+
+      - name: Install Inno Setup
+        run: |
+          $url = "https://jrsoftware.org/download.php/is.exe"
+          $path = "$env:TEMP\is-setup.exe"
+          Invoke-WebRequest -Uri $url -OutFile $path
+          Start-Process -FilePath $path -ArgumentList "/VERYSILENT /SUPPRESSMSGBOXES /NORESTART /SP-" -Wait
+          echo "ISCC=$env:ProgramFiles\Inno Setup 6\ISCC.exe" >> $env:GITHUB_ENV
+
+      - name: Build installer
+        run: & $env:ISCC installer/chippy-setup.iss
+
+      - name: Upload server binary
+        uses: actions/upload-artifact@v4
+        with:
+          name: chippy-server
+          path: target/release/chippy-server.exe
+
+      - name: Upload UI binary
+        uses: actions/upload-artifact@v4
+        with:
+          name: chippy-ui
+          path: target/release/chippy-ui.exe
+
+      - name: Upload installer
+        uses: actions/upload-artifact@v4
+        with:
+          name: Chippy-setup
+          path: installer/output/Chippy-setup.exe
+
+      - name: Create GitHub Release (tags only)
+        if: startsWith(github.ref, 'refs/tags/v')
+        uses: softprops/action-gh-release@v2
+        with:
+          files: installer/output/Chippy-setup.exe
+          generate_release_notes: true
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
